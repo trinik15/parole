@@ -12,10 +12,13 @@ main{max-width:480px;margin:auto;padding:20px}
 input,button{font:inherit;width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1px solid var(--mu);background:var(--bg);color:var(--fg);text-align:center}
 button{margin-top:10px}#r{font-size:26px;min-height:80px;margin-top:20px}
 #o{border:0;color:var(--mu);font-size:14px;text-decoration:underline}
+#g{display:flex;justify-content:space-around;font-size:20px;font-weight:700}
+#bar{height:14px;border-radius:7px;background:#8884;margin:12px 0;overflow:hidden}#fill{height:100%;width:0;background:var(--ok);transition:width .4s}
+#m{min-height:28px;font-weight:700;color:var(--ok);margin-top:12px}
 </style><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#111111"><link rel="icon" href="icon-192.png"></head><body><main>
-<div id="s"></div><div id="q"></div>
+<div id="g"><span id="st"></span><span id="xp"></span><span id="fz"></span></div><div id="bar"><div id="fill"></div></div><div id="s"></div><div id="q"></div>
 <form id="f"><input id="a" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="in spagnolo"><button id="b">Controlla</button></form>
-<div id="r"></div><button id="o" hidden>Era giusta anche la mia</button>
+<div id="r"></div><div id="m"></div><button id="o" hidden>Era giusta anche la mia</button>
 </main><script>(function(global, factory) {
   typeof exports === 'object' && typeof module !== 'undefined' ?  factory(exports) :
   typeof define === 'function' && define.amd ? define(['exports'], factory) :
@@ -5196,10 +5199,27 @@ const isDue=c=>new Date(c.due)<=new Date(new Date().setHours(23,59,59,999));
 const save=()=>{try{localStorage.setItem("v1",JSON.stringify(S))}catch(e){}};
 const today=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
 const norm=t=>t.toLowerCase().replace(/ñ/g,"~").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[¡!¿?.,]/g,"").replace(/\s+/g," ").trim();
+const GOAL=20;let combo=0;
+S.g=Object.assign({streak:0,best:0,last:0,xp:0,freeze:0,d:0,n:0},S.g);
+function roll(){const g=S.g,t=today();
+ if(g.d!==t){g.d=t;g.n=0}
+ if(g.last&&t-g.last>1){const miss=t-g.last-1;if(miss<=g.freeze){g.freeze-=miss;g.last=t-1}else{g.streak=0;g.last=0}save()}}
+function hud(){const g=S.g;
+ $("st").textContent="🔥 "+g.streak;$("xp").textContent="⭐ "+g.xp;$("fz").textContent="🧊 "+g.freeze;
+ $("fill").style.width=Math.min(g.n/GOAL,1)*100+"%"}
+function beep(f){try{const a=beep.a||(beep.a=new AudioContext()),o=a.createOscillator(),v=a.createGain();o.frequency.value=f;v.gain.value=.08;o.connect(v).connect(a.destination);o.start();o.stop(a.currentTime+.12)}catch(e){}}
+function reward(ok){roll();const g=S.g;let m="";
+ if(ok){combo++;g.n++;g.xp+=10+Math.min(combo,10);beep(880);
+  if(combo%5===0)m=combo+" di fila!";
+  if(g.n===GOAL){g.streak++;g.last=today();g.best=Math.max(g.best,g.streak);if(g.streak%7===0)g.freeze=Math.min(g.freeze+1,2);
+   m="🎉 Obiettivo raggiunto! Streak "+g.streak+" (record "+g.best+")";beep(1320)}
+ }else{combo=0;beep(220)}
+ try{navigator.vibrate(ok?40:[80,60,80])}catch(e){}
+ $("m").textContent=m;save();hud()}
 let cur,old,done=false,again=[],turn=0;
 function next(){
  if(S.d!==today()){S.d=today();S.n=0}
- done=false;turn++;$("r").textContent="";$("o").hidden=true;$("b").textContent="Controlla";$("a").value="";$("a").readOnly=false;
+ done=false;turn++;roll();hud();$("m").textContent="";$("r").textContent="";$("o").hidden=true;$("b").textContent="Controlla";$("a").value="";$("a").readOnly=false;
  const due=Object.keys(S.c).filter(k=>isDue(S.c[k])&&W[k]&&!again.some(x=>x.i==k));
  const retry=again.find(x=>x.t<=turn);
  let fresh=S.n<NEW?W.findIndex((w,i)=>!S.c[i]):-1;
@@ -5226,10 +5246,10 @@ $("f").onsubmit=e=>{
  e.preventDefault();
  if(done)return next();
  const ok=norm($("a").value)===norm(W[cur][1]);
- done=true;old=S.c[cur];grade(ok);show(ok);
+ done=true;old=S.c[cur];grade(ok);show(ok);reward(ok);
  $("a").readOnly=true;$("b").textContent="Avanti";$("o").hidden=ok||!$("a").value.trim();
  try{const u=new SpeechSynthesisUtterance(W[cur][1]);u.lang="es-ES";speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}
 };
-$("o").onclick=()=>{const c=old;if(!c)S.n--;grade(true);show(true);$("o").hidden=true};
+$("o").onclick=()=>{const c=old;if(!c)S.n--;grade(true);show(true);reward(true);$("o").hidden=true};
 next();
 </script><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
